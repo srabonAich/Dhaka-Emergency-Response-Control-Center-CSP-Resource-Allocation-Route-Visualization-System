@@ -29,6 +29,7 @@ export interface ResourceCenter {
   lng: number;
   node_id: number;
   operational: boolean;
+  category_type?: 'Hospital' | 'Fire' | 'Police' | 'Relief' | string;
   inventory: Record<string, ResourceInventory>;
 }
 
@@ -57,7 +58,15 @@ export interface RoadBlockConstraint {
   name?: string;
   lat?: number;
   lng?: number;
+  geometry_coords?: [number, number][];
 }
+
+export type RoadConstraintAction =
+  | 'block'
+  | 'heavy_traffic'
+  | 'severe_congestion'
+  | 'hazard'
+  | 'clear';
 
 export type CSPAlgorithm = 'backtracking' | 'backjumping' | 'min_conflicts';
 export type CSPInference = 'none' | 'forward_checking' | 'mac';
@@ -263,5 +272,5 @@ export type ClickMode =
   | 'inspect'
   | 'add_incident'
   | 'escalate'
-  | 'block_road'
+  | 'constrain_road'
   | 'toggle_center';

@@ -7,9 +7,8 @@ import {
   Layers,
   CheckCircle,
   Clock,
-  Map as MapIcon,
-  Network,
   Sigma,
+  AlertTriangle,
 } from 'lucide-react';
 import { CSPSolution, EmergencyIncident, ResourceCenter } from '../types';
 
@@ -21,9 +20,8 @@ interface HeaderProps {
   isSolving: boolean;
   isPlaying: boolean;
   animationCompleted: boolean;
-  viewMode: 'map' | 'graph';
-  onViewModeChange: (mode: 'map' | 'graph') => void;
   onOpenFormulation: () => void;
+  activeRoadblocksCount: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -34,9 +32,8 @@ export const Header: React.FC<HeaderProps> = ({
   isSolving,
   isPlaying,
   animationCompleted,
-  viewMode,
-  onViewModeChange,
   onOpenFormulation,
+  activeRoadblocksCount,
 }) => {
   const totalUnitsRequired = incidents.reduce(
     (acc, inc) => acc + Object.values(inc.required_resources).reduce((a, b) => a + b, 0),
@@ -59,45 +56,28 @@ export const Header: React.FC<HeaderProps> = ({
             </h1>
             <span className="bg-red-950/80 text-red-400 border border-red-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-ping"></span>
-              LIVE GIS
+              LIVE GIS MAP
             </span>
           </div>
           <p className="text-[11px] text-gray-400 flex items-center gap-2">
-            <span>Constraint Satisfaction Problem (CSP) Theory & Route Optimization</span>
+            <span>CSP Resource Allocation & Real Dhaka Road Network</span>
             <span>•</span>
-            <span className="text-cyan-400 font-semibold">{scale} Scale Preset</span>
+            <span className="text-cyan-400 font-semibold">{scale} Scale Preset (30 Fixed Centers)</span>
           </p>
         </div>
       </div>
 
-      {/* Dual-View Switcher (Map View vs Constraint Graph View) */}
-      <div className="flex items-center bg-[#0b0f19] p-1 rounded-xl border border-gray-800 shadow-inner">
-        <button
-          onClick={() => onViewModeChange('map')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-            viewMode === 'map'
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
-        >
-          <MapIcon className="w-3.5 h-3.5" />
-          <span>Dhaka Map View</span>
-        </button>
-        <button
-          onClick={() => onViewModeChange('graph')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-            viewMode === 'graph'
-              ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow'
-              : 'text-gray-400 hover:text-gray-200'
-          }`}
-        >
-          <Network className="w-3.5 h-3.5" />
-          <span>Constraint Graph & Matrix</span>
-        </button>
-      </div>
-
-      {/* Live Operational KPI Badges & Formulation Link */}
+      {/* Operational KPI Badges & Formulation Link */}
       <div className="flex items-center gap-2.5">
+        <button
+          onClick={onOpenFormulation}
+          className="px-3 py-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 rounded-lg text-xs font-semibold text-indigo-300 flex items-center gap-1.5 shadow transition active:scale-95"
+          title="Open Mathematical CSP Tuple (X, D, C) & Academic Specification"
+        >
+          <Sigma className="w-4 h-4 text-indigo-400" />
+          <span>View CSP Formulation</span>
+        </button>
+
         <div className="bg-[#1e293b]/70 border border-gray-700 px-3 py-1 rounded-lg flex items-center gap-2">
           <Flame className="w-4 h-4 text-amber-400" />
           <div className="text-left">
@@ -115,6 +95,16 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="bg-[#1e293b]/70 border border-gray-700 px-3 py-1 rounded-lg flex items-center gap-2">
+          <Activity className="w-4 h-4 text-purple-400" />
+          <div className="text-left">
+            <div className="text-[9px] text-gray-400 font-medium uppercase leading-none">Resource Centers</div>
+            <div className="text-xs font-mono font-bold text-gray-200">
+              {activeCentersCount} / {centers.length}
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-[#1e293b]/70 border border-gray-700 px-3 py-1 rounded-lg flex items-center gap-2">
           <Truck className="w-4 h-4 text-emerald-400" />
           <div className="text-left">
             <div className="text-[9px] text-gray-400 font-medium uppercase leading-none">Allocated</div>
@@ -123,6 +113,16 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
         </div>
+
+        {activeRoadblocksCount > 0 && (
+          <div className="bg-red-950/70 border border-red-700 px-3 py-1 rounded-lg flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-400 animate-pulse" />
+            <div className="text-left">
+              <div className="text-[9px] text-red-300 font-medium uppercase leading-none">Road Closures</div>
+              <div className="text-xs font-mono font-bold text-red-200">{activeRoadblocksCount}</div>
+            </div>
+          </div>
+        )}
 
         {/* Solver Execution State Badge */}
         <div className="pl-1 border-l border-gray-700">

@@ -1,27 +1,31 @@
 import React from 'react';
 import {
   Play,
+  Pause,
+  SkipForward,
+  SkipBack,
+  FastForward,
   RotateCcw,
+  Gauge,
   PlusCircle,
   AlertTriangle,
   ShieldAlert,
   Sliders,
   Flame,
   CheckCircle2,
-  TableProperties,
   Sigma,
   Zap,
   Repeat,
-  Compass,
+  Trash2,
 } from 'lucide-react';
 import {
   ClickMode,
   EmergencyCategory,
-  CSPAlgorithm,
   CSPInference,
   VarHeuristic,
   ValHeuristic,
   CSPSolveRequest,
+  CSPSolution,
 } from '../types';
 
 interface ControlPanelProps {
@@ -35,10 +39,25 @@ interface ControlPanelProps {
 
   onSolve: () => void;
   onReset: () => void;
-  onOpenBenchmark: () => void;
   onOpenFormulation: () => void;
+  onClearAllRoadblocks: () => void;
+  activeRoadblocksCount: number;
   isSolving: boolean;
 
+  // Animation Controls
+  solution: CSPSolution | null;
+  currentStep: number;
+  totalSteps: number;
+  isPlaying: boolean;
+  speed: number;
+  onTogglePlay: () => void;
+  onStepForward: () => void;
+  onStepBackward: () => void;
+  onSkipToEnd: () => void;
+  onResetAnimation: () => void;
+  onSpeedChange: (speed: number) => void;
+
+  // Add Incident Options
   newIncidentCategory: EmergencyCategory;
   onNewIncidentCategoryChange: (cat: EmergencyCategory) => void;
   newIncidentPriority: number;
@@ -54,9 +73,21 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   onUpdateSolveRequest,
   onSolve,
   onReset,
-  onOpenBenchmark,
   onOpenFormulation,
+  onClearAllRoadblocks,
+  activeRoadblocksCount,
   isSolving,
+  solution,
+  currentStep,
+  totalSteps,
+  isPlaying,
+  speed,
+  onTogglePlay,
+  onStepForward,
+  onStepBackward,
+  onSkipToEnd,
+  onResetAnimation,
+  onSpeedChange,
   newIncidentCategory,
   onNewIncidentCategoryChange,
   newIncidentPriority,
@@ -72,17 +103,20 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     'Other',
   ];
 
+  const progressPct =
+    totalSteps > 0 ? Math.min(100, Math.round((currentStep / totalSteps) * 100)) : 0;
+
   return (
     <aside className="w-80 h-full bg-[#111827] border-r border-[#1f2937] flex flex-col justify-between overflow-y-auto text-sm z-10 shadow-2xl">
       <div className="p-4 space-y-4">
-        {/* 1. Scale Presets */}
+        {/* 1. Scale Presets (30 Fixed Real Centers) */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-              1. Scenario Scale
+              1. Problem Scale
             </label>
             <span className="text-[10px] text-cyan-400 font-mono">
-              {scale === 'Small' ? '25 Incidents' : scale === 'Medium' ? '120 Incidents' : '220 Incidents'}
+              30 Real Centers
             </span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 bg-[#0b0f19] p-1 rounded-lg border border-gray-800">
@@ -90,27 +124,43 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               <button
                 key={s}
                 onClick={() => onScaleChange(s)}
-                className={`py-1.5 px-2 text-xs font-semibold rounded-md transition ${
+                className={`py-1.5 px-1 text-xs font-semibold rounded-md transition text-center ${
                   scale === s
                     ? 'bg-cyan-600 text-white shadow'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800'
                 }`}
               >
-                {s}
+                <div>{s}</div>
+                <div className="text-[9px] font-normal opacity-80">
+                  {s === 'Small' ? '25 Inc.' : s === 'Medium' ? '120 Inc.' : '220 Inc.'}
+                </div>
               </button>
             ))}
           </div>
         </div>
 
-        {/* 2. Map Interaction Tool */}
+        {/* 2. Interactive Map Tool & Road Constraint */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5">
-            2. Map Interaction Mode
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              2. Map Interaction Tool
+            </label>
+            {activeRoadblocksCount > 0 && (
+              <button
+                onClick={onClearAllRoadblocks}
+                className="text-[10px] text-red-400 hover:text-red-300 flex items-center gap-1 font-semibold"
+                title="Clear all road blocks and traffic delays"
+              >
+                <Trash2 className="w-3 h-3" />
+                Clear Closures ({activeRoadblocksCount})
+              </button>
+            )}
+          </div>
+
           <div className="space-y-1 bg-[#0b0f19] p-1.5 rounded-lg border border-gray-800">
             <button
               onClick={() => onClickModeChange('inspect')}
-              className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between transition ${
+              className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center justify-between transition ${
                 clickMode === 'inspect'
                   ? 'bg-gray-700/80 text-cyan-300 font-semibold'
                   : 'text-gray-400 hover:bg-gray-800'
@@ -119,53 +169,63 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               <span>Normal / Inspect</span>
               <CheckCircle2 className="w-3.5 h-3.5 opacity-60" />
             </button>
+
+            <button
+              onClick={() => onClickModeChange('constrain_road')}
+              className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center justify-between transition ${
+                clickMode === 'constrain_road'
+                  ? 'bg-red-950/80 text-red-300 font-semibold border border-red-600/50'
+                  : 'text-gray-400 hover:bg-gray-800'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+                Constrain Road (Click Map)
+              </span>
+              <span className="text-[9px] bg-red-950 px-1.5 py-0.5 rounded text-red-300 font-mono">
+                C4/Delay
+              </span>
+            </button>
+
+            <button
+              onClick={() => onClickModeChange('escalate')}
+              className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center justify-between transition ${
+                clickMode === 'escalate'
+                  ? 'bg-orange-950/80 text-orange-300 font-semibold border border-orange-600/50'
+                  : 'text-gray-400 hover:bg-gray-800'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-orange-400" />
+                Escalate Incident
+              </span>
+              <span className="text-[9px] bg-orange-950 px-1.5 py-0.5 rounded text-orange-300 font-mono">
+                Click Inc
+              </span>
+            </button>
+
             <button
               onClick={() => onClickModeChange('add_incident')}
-              className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between transition ${
+              className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center justify-between transition ${
                 clickMode === 'add_incident'
-                  ? 'bg-amber-900/40 text-amber-300 font-semibold border border-amber-600/40'
+                  ? 'bg-amber-950/80 text-amber-300 font-semibold border border-amber-600/50'
                   : 'text-gray-400 hover:bg-gray-800'
               }`}
             >
               <span className="flex items-center gap-1.5">
                 <PlusCircle className="w-3.5 h-3.5 text-amber-400" />
-                Add Incident
+                Add Incident (Snap to Road)
               </span>
-              <span className="text-[9px] bg-amber-950 px-1 rounded text-amber-300">Click Map</span>
-            </button>
-            <button
-              onClick={() => onClickModeChange('escalate')}
-              className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between transition ${
-                clickMode === 'escalate'
-                  ? 'bg-red-900/40 text-red-300 font-semibold border border-red-600/40'
-                  : 'text-gray-400 hover:bg-gray-800'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-red-400" />
-                Escalate Incident
+              <span className="text-[9px] bg-amber-950 px-1.5 py-0.5 rounded text-amber-300 font-mono">
+                Click Map
               </span>
-              <span className="text-[9px] bg-red-950 px-1 rounded text-red-300">Click Inc</span>
             </button>
-            <button
-              onClick={() => onClickModeChange('block_road')}
-              className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between transition ${
-                clickMode === 'block_road'
-                  ? 'bg-yellow-900/40 text-yellow-300 font-semibold border border-yellow-600/40'
-                  : 'text-gray-400 hover:bg-gray-800'
-              }`}
-            >
-              <span className="flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-yellow-400" />
-                Block Road / Hazard
-              </span>
-              <span className="text-[9px] bg-yellow-950 px-1 rounded text-yellow-300">C4 Test</span>
-            </button>
+
             <button
               onClick={() => onClickModeChange('toggle_center')}
-              className={`w-full text-left px-2 py-1 rounded text-xs flex items-center justify-between transition ${
+              className={`w-full text-left px-2 py-1.5 rounded text-xs flex items-center justify-between transition ${
                 clickMode === 'toggle_center'
-                  ? 'bg-purple-900/40 text-purple-300 font-semibold border border-purple-600/40'
+                  ? 'bg-purple-950/80 text-purple-300 font-semibold border border-purple-600/50'
                   : 'text-gray-400 hover:bg-gray-800'
               }`}
             >
@@ -173,16 +233,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 <ShieldAlert className="w-3.5 h-3.5 text-purple-400" />
                 Toggle Center Offline
               </span>
-              <span className="text-[9px] bg-purple-950 px-1 rounded text-purple-300">C7 Test</span>
+              <span className="text-[9px] bg-purple-950 px-1.5 py-0.5 rounded text-purple-300 font-mono">
+                C7 Test
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Add Incident Mini-Form */}
+        {/* Add Incident Form (if active) */}
         {clickMode === 'add_incident' && (
           <div className="bg-amber-950/20 border border-amber-600/30 p-2.5 rounded-lg space-y-2">
             <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide block">
-              New Incident Config:
+              New Incident Configuration:
             </span>
             <div>
               <label className="text-[10px] text-gray-400 block mb-0.5">Category</label>
@@ -217,16 +279,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               />
             </div>
             <p className="text-[10px] text-gray-400 italic">
-              Click anywhere on the Dhaka map to spawn this incident!
+              Click anywhere on the map to snap an emergency directly onto the road!
             </p>
           </div>
         )}
 
-        {/* 3. The 3 Primary CSP Algorithms */}
+        {/* 3. CSP Solver Algorithm Selection */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5 flex items-center justify-between">
-            <span>3. CSP Solver Algorithm</span>
-            <span className="text-indigo-400 font-mono text-[10px] lowercase">3 engines</span>
+          <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5">
+            3. CSP Solver Algorithm
           </label>
 
           {/* 3 Main Algorithm Tabs */}
@@ -263,7 +324,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </button>
           </div>
 
-          {/* Pre-Search Consistency Preprocessing Checkboxes */}
+          {/* Pre-Search Consistency Checkboxes */}
           <div className="bg-[#0b0f19] p-2.5 rounded-lg border border-gray-800 space-y-1.5 mb-2">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide flex items-center gap-1">
               <Zap className="w-3 h-3 text-yellow-400" />
@@ -302,15 +363,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </label>
           </div>
 
-          {/* Algorithm-Specific Options */}
+          {/* Search Heuristics */}
           {solveRequest.algorithm === 'min_conflicts' ? (
-            /* Min-Conflicts Local Search Controls */
             <div className="bg-emerald-950/20 border border-emerald-600/30 p-2.5 rounded-lg space-y-2">
               <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wide flex items-center gap-1">
                 <Repeat className="w-3 h-3 text-emerald-400" />
-                Min-Conflicts Local Search Options
+                Min-Conflicts Parameters:
               </span>
-
               <div>
                 <div className="flex justify-between text-[10px] text-gray-400 mb-0.5">
                   <span>Max Steps:</span>
@@ -319,52 +378,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 <input
                   type="range"
                   min={50}
-                  max={1000}
+                  max={800}
                   step={50}
                   value={solveRequest.max_steps}
                   onChange={(e) => onUpdateSolveRequest({ max_steps: Number(e.target.value) })}
                   className="w-full accent-emerald-500 cursor-pointer"
                 />
               </div>
-
-              <div>
-                <label className="text-[10px] text-gray-400 block mb-0.5">Initial Strategy</label>
-                <select
-                  value={solveRequest.initial_strategy}
-                  onChange={(e) =>
-                    onUpdateSolveRequest({
-                      initial_strategy: e.target.value as 'nearest' | 'random',
-                    })
-                  }
-                  className="w-full bg-[#0b0f19] border border-gray-700 rounded px-2 py-1 text-xs text-gray-200"
-                >
-                  <option value="nearest">Nearest Resource Center (Greedy)</option>
-                  <option value="random">Random Complete Assignment</option>
-                </select>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] text-gray-400 mb-0.5">
-                  <span>Random Walk Prob:</span>
-                  <span className="font-bold text-emerald-300">
-                    {(solveRequest.random_walk_prob * 100).toFixed(0)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0.0}
-                  max={0.3}
-                  step={0.01}
-                  value={solveRequest.random_walk_prob}
-                  onChange={(e) =>
-                    onUpdateSolveRequest({ random_walk_prob: Number(e.target.value) })
-                  }
-                  className="w-full accent-emerald-500 cursor-pointer"
-                />
-              </div>
-
-              <label className="flex items-center justify-between text-xs text-gray-300 cursor-pointer pt-1">
-                <span>Random Restart on Plateau</span>
+              <label className="flex items-center justify-between text-xs text-gray-300 cursor-pointer">
+                <span>Plateau Random Restart</span>
                 <input
                   type="checkbox"
                   checked={solveRequest.allow_random_restart}
@@ -376,18 +398,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </label>
             </div>
           ) : (
-            /* Systematic Search (BT / CBJ) Heuristics & Look-Ahead */
             <div className="bg-[#0b0f19] p-2.5 rounded-lg border border-gray-800 space-y-2">
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide flex items-center gap-1">
                 <Sliders className="w-3 h-3 text-cyan-400" />
-                Systematic Search Heuristics:
+                Search Look-Ahead & Heuristics:
               </span>
-
-              {/* Interleaved Inference */}
               <div>
-                <label className="text-[10px] text-gray-400 block mb-0.5">
-                  Search Inference (Look-Ahead)
-                </label>
+                <label className="text-[10px] text-gray-400 block mb-0.5">Inference</label>
                 <select
                   value={solveRequest.inference}
                   onChange={(e) =>
@@ -400,12 +417,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   <option value="none">None (Standard Backtrack)</option>
                 </select>
               </div>
-
-              {/* Variable Ordering */}
               <div>
-                <label className="text-[10px] text-gray-400 block mb-0.5">
-                  Variable Ordering Heuristic
-                </label>
+                <label className="text-[10px] text-gray-400 block mb-0.5">Variable Selection</label>
                 <select
                   value={solveRequest.var_heuristic}
                   onChange={(e) =>
@@ -415,15 +428,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 >
                   <option value="mrv_degree">MRV + Degree Heuristic (Fail-First)</option>
                   <option value="mrv">Minimum Remaining Values (MRV)</option>
-                  <option value="priority">Emergency Priority Only (Static)</option>
+                  <option value="priority">Priority Ordering (Static)</option>
                 </select>
               </div>
-
-              {/* Value Ordering */}
               <div>
-                <label className="text-[10px] text-gray-400 block mb-0.5">
-                  Value Ordering Heuristic
-                </label>
+                <label className="text-[10px] text-gray-400 block mb-0.5">Value Selection</label>
                 <select
                   value={solveRequest.val_heuristic}
                   onChange={(e) =>
@@ -432,20 +441,111 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   className="w-full bg-[#111827] border border-gray-700 rounded px-2 py-1 text-xs text-gray-200"
                 >
                   <option value="lcv">Least Constraining Value (LCV)</option>
-                  <option value="nearest">Nearest Resource Center Cascade</option>
+                  <option value="nearest">Nearest Center Cascade</option>
                 </select>
               </div>
             </div>
           )}
         </div>
+
+        {/* 4. Animation Controls in Sidebar */}
+        <div className="bg-[#0b0f19] p-3 rounded-lg border border-gray-800 space-y-2.5">
+          <div className="flex items-center justify-between text-xs text-gray-300">
+            <span className="font-semibold text-cyan-400 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+              CSP Execution Trace
+            </span>
+            <span className="font-mono text-[11px] text-gray-400">
+              {currentStep} / {totalSteps} ({progressPct}%)
+            </span>
+          </div>
+
+          {/* Progress bar */}
+          <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className="bg-gradient-to-r from-cyan-500 to-indigo-500 h-full transition-all duration-75"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          {/* Controls */}
+          <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onResetAnimation}
+                disabled={currentStep === 0 || totalSteps === 0}
+                title="Rewind to Step 0"
+                className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 disabled:opacity-30 transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={onStepBackward}
+                disabled={isPlaying || currentStep <= 0}
+                title="Step Backward"
+                className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 disabled:opacity-30 transition"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={onTogglePlay}
+                disabled={totalSteps === 0 || (currentStep >= totalSteps && totalSteps > 0)}
+                title={isPlaying ? 'Pause' : 'Play Trace'}
+                className="p-1.5 px-2.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-bold disabled:opacity-30 shadow transition active:scale-95"
+              >
+                {isPlaying ? (
+                  <Pause className="w-3.5 h-3.5 fill-white" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                )}
+              </button>
+
+              <button
+                onClick={onStepForward}
+                disabled={isPlaying || currentStep >= totalSteps}
+                title="Step Forward"
+                className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 disabled:opacity-30 transition"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={onSkipToEnd}
+                disabled={currentStep >= totalSteps}
+                title="Skip to Final Dispatch"
+                className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-amber-300 disabled:opacity-30 transition"
+              >
+                <FastForward className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Speed */}
+            <div className="flex items-center gap-1.5 text-xs text-gray-400">
+              <Gauge className="w-3 h-3 text-cyan-400" />
+              <input
+                type="range"
+                min={1}
+                max={100}
+                value={speed}
+                onChange={(e) => onSpeedChange(Number(e.target.value))}
+                className="w-16 accent-cyan-500 cursor-pointer"
+              />
+              <span className="font-mono text-cyan-300 text-[10px] min-w-[24px]">
+                {speed}x
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Action Buttons & Formulation Modal Link */}
+      {/* Action Buttons */}
       <div className="p-4 border-t border-gray-800 bg-[#0d131f] space-y-2">
         <button
           onClick={onSolve}
           disabled={isSolving}
-          className="w-full bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98] disabled:opacity-50 text-xs"
+          className="w-full bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold py-2.5 px-3 rounded-lg flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.98] disabled:opacity-50 text-xs"
         >
           <Play className="w-3.5 h-3.5 fill-white" />
           <span>{isSolving ? 'Solving CSP...' : 'Solve CSP & Dispatch'}</span>
@@ -456,15 +556,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           className="w-full bg-indigo-950/60 hover:bg-indigo-900/60 text-indigo-300 font-semibold py-1.5 px-3 rounded-lg flex items-center justify-center gap-2 border border-indigo-700/40 shadow transition text-xs"
         >
           <Sigma className="w-3.5 h-3.5" />
-          <span>View Formal CSP Formulation</span>
-        </button>
-
-        <button
-          onClick={onOpenBenchmark}
-          className="w-full bg-gray-800 hover:bg-gray-700 text-cyan-300 font-semibold py-1.5 px-3 rounded-lg flex items-center justify-center gap-2 border border-cyan-800/50 shadow transition text-xs"
-        >
-          <TableProperties className="w-3.5 h-3.5" />
-          <span>Run Scale Benchmark (6 Algos)</span>
+          <span>View CSP Formulation</span>
         </button>
 
         <button

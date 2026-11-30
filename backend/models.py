@@ -51,6 +51,7 @@ class ResourceCenter(BaseModel):
     lng: float
     node_id: int
     operational: bool = True
+    category_type: Optional[str] = "Hospital"  # Hospital, Fire, Police, Relief
     inventory: Dict[str, ResourceInventory]
 
 class EmergencyIncident(BaseModel):
@@ -77,6 +78,15 @@ class RoadBlockConstraint(BaseModel):
     name: Optional[str] = None
     lat: Optional[float] = None
     lng: Optional[float] = None
+    geometry_coords: Optional[List[List[float]]] = None  # [[lat, lng], ...]
+
+class RoadConstraintRequest(BaseModel):
+    u: Optional[int] = None
+    v: Optional[int] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    action: Literal["block", "heavy_traffic", "severe_congestion", "hazard", "clear"] = "block"
+    corridor_radius_meters: float = 180.0
 
 class CSPSolveRequest(BaseModel):
     # 3 Main Algorithms

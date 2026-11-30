@@ -16,62 +16,142 @@ DHAKA_LANDMARKS: List[Dict[str, Any]] = [
     {"name": "Mohakhali Wireless Gate", "area": "Mohakhali", "lat": 23.7780, "lng": 90.4010},
     {"name": "Bashundhara R/A Gate", "area": "Bashundhara", "lat": 23.8150, "lng": 90.4280},
     {"name": "Rampura Bridge", "area": "Rampura", "lat": 23.7610, "lng": 90.4210},
-    {"name": "Old Dhaka Victoria Park", "area": "Old Dhaka", "lat": 23.7100, "lng": 90.4110},
-    {"name": "Jatrabari Flyover End", "area": "Jatrabari", "lat": 23.7110, "lng": 90.4350},
-    {"name": "Kawran Bazar Rail Crossing", "area": "Kawran Bazar", "lat": 23.7500, "lng": 90.3930},
+    {"name": "Old Dhaka Sadarghat", "area": "Old Dhaka", "lat": 23.7100, "lng": 90.4110},
+    {"name": "Kawran Bazar SAARC Fountain", "area": "Kawran Bazar", "lat": 23.7500, "lng": 90.3930},
     {"name": "Gabtoli Bus Terminal", "area": "Gabtoli", "lat": 23.7840, "lng": 90.3450},
     {"name": "Hatirjheel Amphitheater", "area": "Hatirjheel", "lat": 23.7675, "lng": 90.4120},
     {"name": "Bijoy Sarani Intersection", "area": "Bijoy Sarani", "lat": 23.7640, "lng": 90.3870},
     {"name": "Agargaon Metro Station", "area": "Agargaon", "lat": 23.7780, "lng": 90.3780},
-    {"name": "Malibagh Chowdhury Para", "area": "Malibagh", "lat": 23.7550, "lng": 90.4150},
+    {"name": "Malibagh Railgate", "area": "Malibagh", "lat": 23.7550, "lng": 90.4150},
 ]
 
-# 28 Pre-populated Resource Centers across Dhaka Metropolitan Area
-RAW_RESOURCE_CENTERS: List[Dict[str, Any]] = [
+# EXACT 30 Real Dhaka Emergency Resource Centers
+# Strictly covers 9 Hospitals, 5 Fire Stations, 10 Police/RAB Stations, and 6 Relief Centers
+REAL_DHAKA_RESOURCE_CENTERS: List[Dict[str, Any]] = [
+    # -------------------------------------------------------------------------
+    # Hospitals (9 Centers — Primary: Ambulance)
+    # -------------------------------------------------------------------------
     {
         "id": "RC-DMCH",
-        "name": "Dhaka Medical College Hospital Base",
+        "name": "Dhaka Medical College Hospital (DMCH)",
+        "category_type": "Hospital",
         "area": "Shahbagh",
-        "lat": 23.7258,
-        "lng": 90.3975,
+        "lat": 23.7257,
+        "lng": 90.3971,
         "operational": True,
         "base_inventory": {
-            "Ambulance": {"cap": 14, "cost": 150.0, "tags": ["ICU Support", "Advanced Life Support", "Basic Transport"]},
-            "Rescue Team": {"cap": 4, "cost": 300.0, "tags": ["Triage", "Medical Rescue"]},
-            "Relief Team": {"cap": 5, "cost": 180.0, "tags": ["First Aid Relief", "Blood Depot"]}
+            "Ambulance": {"cap": 14, "cost": 150.0, "tags": ["ICU Support", "Trauma Unit", "Basic Transport"]},
+            "Rescue Team": {"cap": 3, "cost": 280.0, "tags": ["Medical Triage"]}
+        }
+    },
+    {
+        "id": "RC-BSMMU",
+        "name": "BSMMU (PG Hospital), Shahbagh",
+        "category_type": "Hospital",
+        "area": "Shahbagh",
+        "lat": 23.7395,
+        "lng": 90.3940,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 10, "cost": 160.0, "tags": ["Specialized Care", "Emergency Transport"]}
         }
     },
     {
         "id": "RC-SQUARE",
-        "name": "Square Hospital Emergency Hub",
+        "name": "Square Hospital, Panthapath",
+        "category_type": "Hospital",
         "area": "Panthapath",
-        "lat": 23.7532,
-        "lng": 90.3814,
+        "lat": 23.7528,
+        "lng": 90.3816,
         "operational": True,
         "base_inventory": {
-            "Ambulance": {"cap": 10, "cost": 220.0, "tags": ["Cardiac Ambulance", "Trauma Unit"]},
-            "Rescue Team": {"cap": 2, "cost": 350.0, "tags": ["Specialist Response"]}
+            "Ambulance": {"cap": 10, "cost": 220.0, "tags": ["Cardiac Ambulance", "Trauma Life Support"]}
         }
     },
     {
-        "id": "RC-KURMITOLA",
-        "name": "Kurmitola General Hospital",
-        "area": "Cantonment",
-        "lat": 23.8225,
-        "lng": 90.4045,
+        "id": "RC-UNITED",
+        "name": "United Hospital, Gulshan",
+        "category_type": "Hospital",
+        "area": "Gulshan",
+        "lat": 23.8047,
+        "lng": 90.4157,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 8, "cost": 240.0, "tags": ["ICU Ambulance", "Rapid Medical Transit"]}
+        }
+    },
+    {
+        "id": "RC-KURMITOLA-GEN",
+        "name": "Kurmitola General Hospital, Cantonment",
+        "category_type": "Hospital",
+        "area": "Cantonment / Airport Rd",
+        "lat": 23.8193,
+        "lng": 90.4094,
         "operational": True,
         "base_inventory": {
             "Ambulance": {"cap": 12, "cost": 160.0, "tags": ["Armed Forces Support", "Isolation Unit"]},
-            "Rescue Team": {"cap": 6, "cost": 280.0, "tags": ["Military Disaster Squad"]},
-            "Relief Team": {"cap": 8, "cost": 140.0, "tags": ["Mass Casualty Tents"]}
+            "Rescue Team": {"cap": 4, "cost": 260.0, "tags": ["Military Medical Squad"]}
         }
     },
     {
+        "id": "RC-BD-MULTICARE",
+        "name": "Bangladesh Multicare Hospital, West Rampura",
+        "category_type": "Hospital",
+        "area": "West Rampura (DIT Rd)",
+        "lat": 23.7607,
+        "lng": 90.4192,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 6, "cost": 170.0, "tags": ["Standard Ambulance", "Emergency Transport"]}
+        }
+    },
+    {
+        "id": "RC-KHIDMAH",
+        "name": "Khidmah Hospital Pvt. Ltd., Khilgaon",
+        "category_type": "Hospital",
+        "area": "Khilgaon (Bishwa Rd)",
+        "lat": 23.7513,
+        "lng": 90.4221,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 6, "cost": 160.0, "tags": ["First Response Ambulance"]}
+        }
+    },
+    {
+        "id": "RC-AMZ",
+        "name": "AMZ Hospital Ltd., Uttar Badda",
+        "category_type": "Hospital",
+        "area": "Uttar Badda (Progati Sarani)",
+        "lat": 23.7843,
+        "lng": 90.4260,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 8, "cost": 175.0, "tags": ["Life Support", "Accident Response"]}
+        }
+    },
+    {
+        "id": "RC-IMPULSE",
+        "name": "Impulse Hospital, Tejgaon Industrial Area",
+        "category_type": "Hospital",
+        "area": "Tejgaon",
+        "lat": 23.7678,
+        "lng": 90.3988,
+        "operational": True,
+        "base_inventory": {
+            "Ambulance": {"cap": 8, "cost": 190.0, "tags": ["Critical Care Transport"]}
+        }
+    },
+
+    # -------------------------------------------------------------------------
+    # Fire Brigade & Rescue Stations (5 Centers — Fire Brigade, Rescue Team)
+    # -------------------------------------------------------------------------
+    {
         "id": "RC-SIDDIQUE-FS",
-        "name": "Siddique Bazar Fire & Civil Defence HQ",
-        "area": "Fulbaria",
-        "lat": 23.7226,
-        "lng": 90.4078,
+        "name": "Fire Service & Civil Defence HQ, Siddique Bazar",
+        "category_type": "Fire",
+        "area": "Fulbaria / Siddique Bazar",
+        "lat": 23.7224,
+        "lng": 90.4062,
         "operational": True,
         "base_inventory": {
             "Fire Brigade": {"cap": 12, "cost": 400.0, "tags": ["Turntable Ladder", "Chemical Foam Unit", "Heavy Water Tender"]},
@@ -81,10 +161,11 @@ RAW_RESOURCE_CENTERS: List[Dict[str, Any]] = [
     },
     {
         "id": "RC-MIRPUR-FS",
-        "name": "Mirpur Fire & Rescue Station",
+        "name": "Mirpur Fire Station & Training Complex",
+        "category_type": "Fire",
         "area": "Mirpur-10",
-        "lat": 23.8075,
-        "lng": 90.3692,
+        "lat": 23.8046,
+        "lng": 90.3631,
         "operational": True,
         "base_inventory": {
             "Fire Brigade": {"cap": 8, "cost": 380.0, "tags": ["Hydraulic Snorkel", "Water Tender"]},
@@ -94,283 +175,254 @@ RAW_RESOURCE_CENTERS: List[Dict[str, Any]] = [
     },
     {
         "id": "RC-TEJGAON-FS",
-        "name": "Tejgaon Fire & Emergency Station",
+        "name": "Tejgaon Fire Station, Tejgaon",
+        "category_type": "Fire",
         "area": "Tejgaon",
-        "lat": 23.7594,
-        "lng": 90.3912,
+        "lat": 23.7640,
+        "lng": 90.3917,
         "operational": True,
         "base_inventory": {
-            "Fire Brigade": {"cap": 9, "cost": 390.0, "tags": ["Industrial Chemical Hazard", "Rapid Water Pump"]},
-            "Ambulance": {"cap": 5, "cost": 160.0, "tags": ["Burn Stabilization"]}
+            "Fire Brigade": {"cap": 9, "cost": 390.0, "tags": ["Chemical Fire Unit", "Heavy Water Tender"]},
+            "Rescue Team": {"cap": 5, "cost": 300.0, "tags": ["Heavy Hydraulic Rescue"]},
+            "Ambulance": {"cap": 3, "cost": 150.0, "tags": ["Emergency Medic"]}
         }
     },
     {
-        "id": "RC-DMP-TEJGAON",
-        "name": "DMP Tejgaon Police Division HQ",
-        "area": "Bijoy Sarani",
-        "lat": 23.7642,
-        "lng": 90.3872,
+        "id": "RC-MOHAMMADPUR-FS",
+        "name": "Mohammadpur Fire Station",
+        "category_type": "Fire",
+        "area": "Mohammadpur",
+        "lat": 23.7658,
+        "lng": 90.3584,
         "operational": True,
         "base_inventory": {
-            "Police Personnel": {"cap": 25, "cost": 100.0, "tags": ["Riot Control", "Crime Scene Unit", "Traffic Dispatch"]},
-            "Rescue Team": {"cap": 3, "cost": 250.0, "tags": ["VIP Rapid Response"]}
+            "Fire Brigade": {"cap": 7, "cost": 370.0, "tags": ["Water Tender", "Ladder Unit"]},
+            "Rescue Team": {"cap": 4, "cost": 290.0, "tags": ["Flood & Cyclone Rescue"]}
         }
     },
     {
-        "id": "RC-DMP-GULSHAN",
-        "name": "DMP Gulshan Division Police Hub",
-        "area": "Gulshan-2",
-        "lat": 23.7928,
-        "lng": 90.4170,
+        "id": "RC-BARIDHARA-FS",
+        "name": "Baridhara / Gulshan Fire Station",
+        "category_type": "Fire",
+        "area": "Baridhara",
+        "lat": 23.7985,
+        "lng": 90.4240,
         "operational": True,
         "base_inventory": {
-            "Police Personnel": {"cap": 22, "cost": 110.0, "tags": ["Diplomatic Security", "Tactical Squad"]},
-            "Ambulance": {"cap": 3, "cost": 180.0, "tags": ["Emergency Patrol Medic"]}
+            "Fire Brigade": {"cap": 8, "cost": 380.0, "tags": ["High-Rise Snorkel", "Water Tender"]},
+            "Rescue Team": {"cap": 5, "cost": 300.0, "tags": ["Urban Search Squad"]}
+        }
+    },
+
+    # -------------------------------------------------------------------------
+    # Police Stations & RAB Centers (10 Centers — Police Personnel, Rescue Team)
+    # -------------------------------------------------------------------------
+    {
+        "id": "RC-DHANMONDI-PS",
+        "name": "Dhanmondi Police Station",
+        "category_type": "Police",
+        "area": "Dhanmondi",
+        "lat": 23.7450,
+        "lng": 90.3767,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 20, "cost": 90.0, "tags": ["Patrol Squad", "Rapid Incident Team"]},
+            "Rescue Team": {"cap": 2, "cost": 220.0, "tags": ["First Response"]}
         }
     },
     {
-        "id": "RC-DMP-DHANMONDI",
-        "name": "DMP Dhanmondi Station",
-        "area": "Dhanmondi Rd 27",
-        "lat": 23.7538,
-        "lng": 90.3745,
+        "id": "RC-GULSHAN-PS",
+        "name": "Gulshan Police Station",
+        "category_type": "Police",
+        "area": "Gulshan",
+        "lat": 23.7914,
+        "lng": 90.4153,
         "operational": True,
         "base_inventory": {
-            "Police Personnel": {"cap": 18, "cost": 95.0, "tags": ["Crowd Management", "Patrol Car Units"]}
+            "Police Personnel": {"cap": 22, "cost": 100.0, "tags": ["Diplomatic Zone Security", "Armed Escort"]}
         }
     },
+    {
+        "id": "RC-TEJGAON-PS",
+        "name": "Tejgaon Police Station",
+        "category_type": "Police",
+        "area": "Tejgaon",
+        "lat": 23.7639,
+        "lng": 90.3917,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 24, "cost": 95.0, "tags": ["Crime Prevention", "Highway Patrol"]}
+        }
+    },
+    {
+        "id": "RC-MIRPUR-PS",
+        "name": "Mirpur Model Police Station",
+        "category_type": "Police",
+        "area": "Mirpur",
+        "lat": 23.8040,
+        "lng": 90.3635,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 25, "cost": 90.0, "tags": ["Community Police", "Crowd Control"]}
+        }
+    },
+    {
+        "id": "RC-RAB-2",
+        "name": "RAB-2 Headquarters, Agargaon",
+        "category_type": "Police",
+        "area": "Agargaon",
+        "lat": 23.7792,
+        "lng": 90.3737,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 26, "cost": 110.0, "tags": ["Special Weapons & Tactics", "Rapid Action"]},
+            "Rescue Team": {"cap": 6, "cost": 290.0, "tags": ["Tactical Rescue Squad"]}
+        }
+    },
+    {
+        "id": "RC-RAMPURA-PS",
+        "name": "Rampura Police Station",
+        "category_type": "Police",
+        "area": "Rampura",
+        "lat": 23.7612,
+        "lng": 90.4207,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 18, "cost": 90.0, "tags": ["Sector Patrol", "Traffic Unit"]}
+        }
+    },
+    {
+        "id": "RC-BADDA-PS",
+        "name": "Badda Police Station",
+        "category_type": "Police",
+        "area": "Badda",
+        "lat": 23.7767,
+        "lng": 90.4258,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 20, "cost": 90.0, "tags": ["Emergency Patrol", "Mobile Unit"]}
+        }
+    },
+    {
+        "id": "RC-KHILGAON-PS",
+        "name": "Khilgaon Police Station",
+        "category_type": "Police",
+        "area": "Khilgaon",
+        "lat": 23.7508,
+        "lng": 90.4264,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 18, "cost": 90.0, "tags": ["Sector Patrol", "Emergency Unit"]}
+        }
+    },
+    {
+        "id": "RC-RAB-HQ",
+        "name": "RAB Headquarters, Kurmitola",
+        "category_type": "Police",
+        "area": "Kurmitola",
+        "lat": 23.8510,
+        "lng": 90.4088,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 30, "cost": 120.0, "tags": ["Elite Task Force", "Helicopter Response Unit"]},
+            "Rescue Team": {"cap": 8, "cost": 300.0, "tags": ["Special Operations Rescue"]}
+        }
+    },
+    {
+        "id": "RC-RAB-3",
+        "name": "RAB-3 Office, Hatirjheel Corridor",
+        "category_type": "Police",
+        "area": "Hatirjheel",
+        "lat": 23.7530,
+        "lng": 90.4070,
+        "operational": True,
+        "base_inventory": {
+            "Police Personnel": {"cap": 22, "cost": 105.0, "tags": ["Rapid Strike", "Waterway Patrol"]},
+            "Rescue Team": {"cap": 4, "cost": 270.0, "tags": ["Hatirjheel Water Rescue"]}
+        }
+    },
+
+    # -------------------------------------------------------------------------
+    # Relief & Disaster Response Centers (6 Centers — Relief Team, Rescue Team)
+    # -------------------------------------------------------------------------
     {
         "id": "RC-RED-CRESCENT",
-        "name": "Bangladesh Red Crescent Disaster Depot",
+        "name": "Bangladesh Red Crescent Society National HQ",
+        "category_type": "Relief",
+        "area": "Moghbazar",
+        "lat": 23.7539,
+        "lng": 90.4017,
+        "operational": True,
+        "base_inventory": {
+            "Relief Team": {"cap": 15, "cost": 140.0, "tags": ["Emergency Food & Water", "Shelter Kits", "Medical Relief"]},
+            "Rescue Team": {"cap": 8, "cost": 260.0, "tags": ["Volunteer Disaster Responders"]}
+        }
+    },
+    {
+        "id": "RC-DDM",
+        "name": "Department of Disaster Management (DDM)",
+        "category_type": "Relief",
         "area": "Mohakhali",
-        "lat": 23.7788,
-        "lng": 90.4050,
+        "lat": 23.7781,
+        "lng": 90.4055,
         "operational": True,
         "base_inventory": {
-            "Relief Team": {"cap": 20, "cost": 120.0, "tags": ["Clean Water Tanker", "Emergency Food Ration", "Dry Supplies"]},
-            "Rescue Team": {"cap": 10, "cost": 270.0, "tags": ["Flood Disaster Evacuation", "Inflatable Rafts"]},
-            "Ambulance": {"cap": 6, "cost": 140.0, "tags": ["Mobile Field Clinic"]}
+            "Relief Team": {"cap": 20, "cost": 130.0, "tags": ["National Relief Stockpile", "Civil Protection Supplies"]},
+            "Rescue Team": {"cap": 10, "cost": 270.0, "tags": ["Disaster Emergency Operations"]}
         }
     },
     {
-        "id": "RC-CANTONMENT-BASE",
-        "name": "Dhaka Cantonment Disaster Command",
-        "area": "Cantonment",
-        "lat": 23.8240,
-        "lng": 90.3940,
+        "id": "RC-ISLAMIC-RELIEF",
+        "name": "Islamic Relief Bangladesh, Baridhara",
+        "category_type": "Relief",
+        "area": "Baridhara (Block K, Rd 10)",
+        "lat": 23.8028,
+        "lng": 90.4218,
         "operational": True,
         "base_inventory": {
-            "Rescue Team": {"cap": 14, "cost": 340.0, "tags": ["Heavy Earth Movers", "Earthquake SAR", "Canine Unit"]},
-            "Fire Brigade": {"cap": 6, "cost": 410.0, "tags": ["Aviation Fire Truck"]},
-            "Relief Team": {"cap": 15, "cost": 150.0, "tags": ["Military Field Logistics"]}
+            "Relief Team": {"cap": 12, "cost": 135.0, "tags": ["Emergency Food Aid", "Water Sanitation Kits"]},
+            "Rescue Team": {"cap": 4, "cost": 250.0, "tags": ["Community Rescue Volunteers"]}
         }
     },
     {
-        "id": "RC-UTTARA-FIRE-TRAUMA",
-        "name": "Uttara Fire & Trauma Rescue Station",
-        "area": "Uttara Sector 7",
-        "lat": 23.8735,
-        "lng": 90.3980,
+        "id": "RC-MUSLIM-AID",
+        "name": "Muslim Aid - UK, Banani",
+        "category_type": "Relief",
+        "area": "Banani (Block J, Rd 27)",
+        "lat": 23.7944,
+        "lng": 90.4063,
         "operational": True,
         "base_inventory": {
-            "Fire Brigade": {"cap": 8, "cost": 370.0, "tags": ["Airport Perimeter Response", "High Rise Foam"]},
-            "Ambulance": {"cap": 8, "cost": 160.0, "tags": ["Highway Trauma Response"]},
-            "Rescue Team": {"cap": 5, "cost": 290.0, "tags": ["North Suburb SAR"]}
+            "Relief Team": {"cap": 10, "cost": 140.0, "tags": ["Medical Supplies", "Temporary Shelter"]}
         }
     },
     {
-        "id": "RC-BADDA-UNIT",
-        "name": "Badda & Rampura Flood Mitigation Unit",
-        "area": "Badda",
-        "lat": 23.7780,
-        "lng": 90.4260,
+        "id": "RC-AHSANIA-MISSION",
+        "name": "Dhaka Ahsania Mission, Dhanmondi",
+        "category_type": "Relief",
+        "area": "Dhanmondi (Rd 12)",
+        "lat": 23.7495,
+        "lng": 90.3761,
         "operational": True,
         "base_inventory": {
-            "Rescue Team": {"cap": 8, "cost": 280.0, "tags": ["Speedboats", "Flash Flood Retrieval"]},
-            "Relief Team": {"cap": 12, "cost": 130.0, "tags": ["Low-lying Community Supplies"]},
-            "Police Personnel": {"cap": 10, "cost": 95.0, "tags": ["Evacuation Security"]}
+            "Relief Team": {"cap": 12, "cost": 130.0, "tags": ["Hot Meals", "Emergency Relief Depot"]},
+            "Rescue Team": {"cap": 4, "cost": 240.0, "tags": ["Disaster Support Squad"]}
         }
     },
     {
-        "id": "RC-MOHAMMADPUR-BASE",
-        "name": "Mohammadpur Emergency Base & Trauma",
-        "area": "Mohammadpur",
-        "lat": 23.7660,
-        "lng": 90.3590,
+        "id": "RC-AMAN",
+        "name": "AMAN, Mohammadpur (Dhaka Uddyan)",
+        "category_type": "Relief",
+        "area": "Mohammadpur (Dhaka Uddyan)",
+        "lat": 23.7675,
+        "lng": 90.3465,
         "operational": True,
         "base_inventory": {
-            "Ambulance": {"cap": 8, "cost": 155.0, "tags": ["West Dhaka Transport"]},
-            "Police Personnel": {"cap": 14, "cost": 100.0, "tags": ["Beribadh Patrol", "Crime Response"]},
-            "Rescue Team": {"cap": 4, "cost": 300.0, "tags": ["Riverbank Flood Squad"]}
-        }
-    },
-    {
-        "id": "RC-MOTIJHEEL-HUB",
-        "name": "Motijheel Security & Medical Outpost",
-        "area": "Motijheel",
-        "lat": 23.7335,
-        "lng": 90.4175,
-        "operational": True,
-        "base_inventory": {
-            "Police Personnel": {"cap": 20, "cost": 105.0, "tags": ["Financial District Security", "Traffic Command"]},
-            "Ambulance": {"cap": 5, "cost": 170.0, "tags": ["CBD Medical Rapid Response"]}
-        }
-    },
-    {
-        "id": "RC-EVERCARE-BASHUNDHARA",
-        "name": "Evercare Hospital Emergency Base",
-        "area": "Bashundhara",
-        "lat": 23.8145,
-        "lng": 90.4285,
-        "operational": True,
-        "base_inventory": {
-            "Ambulance": {"cap": 9, "cost": 230.0, "tags": ["Critical ICU Carrier", "Pediatric Trauma"]},
-            "Rescue Team": {"cap": 2, "cost": 360.0, "tags": ["Advanced Medical Extraction"]}
-        }
-    },
-    {
-        "id": "RC-SSMC-OLD-DHAKA",
-        "name": "Sir Salimullah Medical (Mitford) Hub",
-        "area": "Old Dhaka",
-        "lat": 23.7125,
-        "lng": 90.4020,
-        "operational": True,
-        "base_inventory": {
-            "Ambulance": {"cap": 9, "cost": 145.0, "tags": ["Narrow Alley Medic", "Buriganga Riverfront"]},
-            "Rescue Team": {"cap": 5, "cost": 290.0, "tags": ["Building Collapse Response"]},
-            "Fire Brigade": {"cap": 4, "cost": 380.0, "tags": ["Old Quarter Mini Fire Unit"]}
-        }
-    },
-    {
-        "id": "RC-JATRABARI-POLICE",
-        "name": "Jatrabari Transport & Rapid Police Post",
-        "area": "Jatrabari",
-        "lat": 23.7115,
-        "lng": 90.4355,
-        "operational": True,
-        "base_inventory": {
-            "Police Personnel": {"cap": 16, "cost": 95.0, "tags": ["Highway Patrol", "Traffic Clearance"]},
-            "Ambulance": {"cap": 4, "cost": 150.0, "tags": ["Highway Accident Transport"]}
-        }
-    },
-    {
-        "id": "RC-BARIDHARA-DIPLOMATIC",
-        "name": "Baridhara Special Security Station",
-        "area": "Baridhara",
-        "lat": 23.7995,
-        "lng": 90.4245,
-        "operational": True,
-        "base_inventory": {
-            "Police Personnel": {"cap": 15, "cost": 130.0, "tags": ["Diplomatic Protection", "Tactical Arms"]},
-            "Ambulance": {"cap": 3, "cost": 200.0, "tags": ["Rapid Escort Medic"]}
-        }
-    },
-    {
-        "id": "RC-KAFRUL-DISASTER",
-        "name": "Kafrul Disaster Mitigation Outpost",
-        "area": "Kafrul",
-        "lat": 23.7905,
-        "lng": 90.3855,
-        "operational": True,
-        "base_inventory": {
-            "Rescue Team": {"cap": 5, "cost": 280.0, "tags": ["Dense Urban Search", "Sewerage Hazard Rescue"]},
-            "Relief Team": {"cap": 6, "cost": 135.0, "tags": ["Shelter Deployment"]}
-        }
-    },
-    {
-        "id": "RC-PALLABI-FIRE",
-        "name": "Pallabi & Mirpur-12 Fire Outpost",
-        "area": "Pallabi",
-        "lat": 23.8245,
-        "lng": 90.3625,
-        "operational": True,
-        "base_inventory": {
-            "Fire Brigade": {"cap": 6, "cost": 375.0, "tags": ["Residential Complex Foam Unit"]},
-            "Ambulance": {"cap": 4, "cost": 150.0, "tags": ["Standard Transport"]}
-        }
-    },
-    {
-        "id": "RC-SUHRAWARDY",
-        "name": "Shaheed Suhrawardy Medical College",
-        "area": "Sher-e-Bangla Nagar",
-        "lat": 23.7712,
-        "lng": 90.3708,
-        "operational": True,
-        "base_inventory": {
-            "Ambulance": {"cap": 11, "cost": 155.0, "tags": ["Government Trauma Care", "Surgical Transport"]},
-            "Relief Team": {"cap": 7, "cost": 140.0, "tags": ["Medical Camp Deployment"]}
-        }
-    },
-    {
-        "id": "RC-GABTOLI-RESCUE",
-        "name": "Gabtoli River & Highway Rescue Post",
-        "area": "Gabtoli",
-        "lat": 23.7845,
-        "lng": 90.3455,
-        "operational": True,
-        "base_inventory": {
-            "Rescue Team": {"cap": 6, "cost": 290.0, "tags": ["Turag River Diver Team", "Highway Extraction"]},
-            "Police Personnel": {"cap": 12, "cost": 95.0, "tags": ["Inter-district Gateway Security"]}
-        }
-    },
-    {
-        "id": "RC-HATIRJHEEL-PATROL",
-        "name": "Hatirjheel Waterway & Police Outpost",
-        "area": "Hatirjheel",
-        "lat": 23.7680,
-        "lng": 90.4125,
-        "operational": True,
-        "base_inventory": {
-            "Police Personnel": {"cap": 10, "cost": 100.0, "tags": ["Expressway Surveillance", "Water Patrol"]},
-            "Rescue Team": {"cap": 4, "cost": 310.0, "tags": ["Lake Drowning Rescue"]}
-        }
-    },
-    {
-        "id": "RC-KHILGAON-FS",
-        "name": "Khilgaon & Goran Fire Station",
-        "area": "Khilgaon",
-        "lat": 23.7510,
-        "lng": 90.4255,
-        "operational": True,
-        "base_inventory": {
-            "Fire Brigade": {"cap": 7, "cost": 380.0, "tags": ["Dense Residential Water Tender"]},
-            "Ambulance": {"cap": 4, "cost": 145.0, "tags": ["Burn Evacuation"]}
-        }
-    },
-    {
-        "id": "RC-AGARGAON-RELIEF",
-        "name": "Agargaon Meteorological & Relief Depot",
-        "area": "Agargaon",
-        "lat": 23.7785,
-        "lng": 90.3785,
-        "operational": True,
-        "base_inventory": {
-            "Relief Team": {"cap": 14, "cost": 125.0, "tags": ["Disaster Warning Dispatch", "Emergency Tarpaulins"]},
-            "Rescue Team": {"cap": 5, "cost": 295.0, "tags": ["Civil Protection"]}
-        }
-    },
-    {
-        "id": "RC-DEMRA-FLOOD",
-        "name": "Demra & Shitalakkhya Relief Station",
-        "area": "Demra",
-        "lat": 23.7255,
-        "lng": 90.4655,
-        "operational": True,
-        "base_inventory": {
-            "Rescue Team": {"cap": 7, "cost": 270.0, "tags": ["River Surge Evac", "High-capacity Boat"]},
-            "Relief Team": {"cap": 12, "cost": 115.0, "tags": ["Flood Sachet Packets", "Water Purification Kits"]}
-        }
-    },
-    {
-        "id": "RC-LALBAGH-HUB",
-        "name": "Lalbagh & Hazaribagh Police-Civil Post",
-        "area": "Lalbagh",
-        "lat": 23.7185,
-        "lng": 90.3885,
-        "operational": True,
-        "base_inventory": {
-            "Police Personnel": {"cap": 12, "cost": 95.0, "tags": ["Narrow Street Patrol"]},
-            "Ambulance": {"cap": 3, "cost": 140.0, "tags": ["Tannery Industrial Medic"]}
+            "Relief Team": {"cap": 10, "cost": 130.0, "tags": ["Community Outreach", "Essential Supplies"]},
+            "Rescue Team": {"cap": 5, "cost": 250.0, "tags": ["Lowland Flood Evacuation"]}
         }
     }
 ]
+
+# Alias for backwards compatibility
+RAW_RESOURCE_CENTERS = REAL_DHAKA_RESOURCE_CENTERS

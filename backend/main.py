@@ -10,7 +10,7 @@ from backend.models import (
     EmergencyIncident, ResourceCenter, CSPSolveRequest,
     CSPSolution, BenchmarkMetric, BenchmarkResponse,
     EscalateRequest, ToggleCenterRequest, AddIncidentRequest,
-    RoadBlockConstraint, CATEGORY_REQUIREMENTS, PRIORITY_MAX_TIMES
+    RoadBlockConstraint, RoadConstraintRequest, CATEGORY_REQUIREMENTS, PRIORITY_MAX_TIMES
 )
 from backend.graph_loader import dhaka_network
 from backend.dhaka_landmarks import DHAKA_LANDMARKS, RAW_RESOURCE_CENTERS
@@ -112,7 +112,7 @@ def generate_scale(req: ScaleRequest):
     """Generates Small, Medium, or Large benchmark scenario."""
     if req.scale not in ("Small", "Medium", "Large"):
         raise HTTPException(status_code=400, detail="Scale must be Small, Medium, or Large.")
-    dhaka_network.clear_hazard_zones()
+    dhaka_network.clear_all_constraints()
     state.active_roadblocks.clear()
     state.reset_to_scale(req.scale)
 
@@ -352,31 +352,47 @@ def run_benchmark(req: BenchmarkRequest):
     )
 
 @app.post("/api/constraints/road")
-def toggle_road_block(req: RoadBlockConstraint):
-    dhaka_network.set_edge_constraint(
-        u=req.u,
-        v=req.v,
-        blocked=req.blocked,
-        traffic_factor=req.traffic_factor,
-        hazard_zone=req.hazard_zone
+def update_road_constraint(req: RoadConstraintRequest):
+    u = req.u
+    v = req.v
+    if (u is None or v is None) and (req.lat is not None and req.lng is not None):
+        edge = dhaka_network.find_nearest_edge(req.lat, req.lng)
+        u, v = edge[0], edge[1]
+
+    if u is None or v is None:
+        raise HTTPException(status_code=400, detail="Must provide (u, v) or (lat, lng).")
+
+    active_constraints = dhaka_network.set_edge_constraint(
+        u=u,
+        v=v,
+        action=req.action,
+        corridor_radius_meters=req.corridor_radius_meters
     )
-    existing = next((rb for rb in state.active_roadblocks if (rb.u == req.u and rb.v == req.v) or (rb.u == req.v and rb.v == req.u)), None)
-    if existing:
-        if not req.blocked and req.traffic_factor == 1.0 and not req.hazard_zone:
-            state.active_roadblocks.remove(existing)
-        else:
-            existing.blocked = req.blocked
-            existing.traffic_factor = req.traffic_factor
-            existing.hazard_zone = req.hazard_zone
-    else:
-        state.active_roadblocks.append(req)
+    state.active_roadblocks = [
+        RoadBlockConstraint(
+            u=c["u"],
+            v=c["v"],
+            blocked=c["blocked"],
+            traffic_factor=c["traffic_factor"],
+            hazard_zone=c["hazard_zone"],
+            name=c["name"],
+            lat=c["lat"],
+            lng=c["lng"],
+            geometry_coords=c.get("geometry_coords")
+        )
+        for c in active_constraints
+    ]
+    return {
+        "success": True,
+        "action": req.action,
+        "active_roadblocks": state.active_roadblocks
+    }
 
-    return {"success": True, "active_roadblocks": state.active_roadblocks}
-
-@app.post("/api/constraints/hazard-zone")
-def create_hazard_zone(lat: float, lng: float, radius: float = 800.0):
-    affected = dhaka_network.add_hazard_zone(lat, lng, radius)
-    return {"success": True, "affected_edges": affected, "hazard_zones": dhaka_network.hazard_zones}
+@app.post("/api/constraints/road/clear-all")
+def clear_all_road_constraints():
+    dhaka_network.clear_all_constraints()
+    state.active_roadblocks.clear()
+    return {"success": True, "active_roadblocks": []}
 
 @app.post("/api/constraints/center")
 def toggle_center_operational(req: ToggleCenterRequest):
@@ -422,7 +438,7 @@ def add_custom_incident(req: AddIncidentRequest):
 
 @app.post("/api/reset")
 def reset_system():
-    dhaka_network.clear_hazard_zones()
+    dhaka_network.clear_all_constraints()
     state.active_roadblocks.clear()
     state.reset_to_scale(state.scale)
     return {"success": True, "message": "Control Center state reset to default."}
