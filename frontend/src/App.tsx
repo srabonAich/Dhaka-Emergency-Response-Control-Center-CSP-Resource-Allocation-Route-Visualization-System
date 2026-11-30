@@ -496,7 +496,7 @@ export const App: React.FC = () => {
         />
 
         {/* Central Full-Screen Dhaka GIS Map */}
-        <div className="flex-1 h-full relative overflow-hidden bg-[#0d131f]">
+        <div className="flex-1 h-full relative overflow-hidden bg-[#0d131f] z-0">
           <MapViewer
             incidents={incidents}
             centers={centers}
