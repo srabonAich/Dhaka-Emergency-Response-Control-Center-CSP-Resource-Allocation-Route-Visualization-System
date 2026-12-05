@@ -14,7 +14,8 @@ from typing import Dict, List, Set, Tuple, Optional, Any
 
 from backend.models import (
     EmergencyIncident, ResourceCenter, CSPTraceEvent,
-    RouteInfo, CSPSolution, BenchmarkMetric, CSPSolveRequest
+    RouteInfo, CSPSolution, BenchmarkMetric, CSPSolveRequest,
+    TreeNodeInfo, TreeTraceStep, TreeLevelMeta, TreeRunResult, TreeCompareResponse
 )
 from backend.csp_formulation import (
     DhakaEmergencyCSP, CSPVariable, DiscreteResourceUnit, export_formulation_snapshot
@@ -980,4 +981,668 @@ class CSPSolverEngine:
             assignments=assignments,
             routes=routes,
             trace_events=self.trace_events
+        )
+
+
+# =============================================================================
+# Search Tree Simulator Engine (BT vs. CBJ Visual Comparison)
+# =============================================================================
+
+_SHORT_RES_MAP = {
+    "Ambulance": "Medical",
+    "Fire Brigade": "Fire",
+    "Police Personnel": "Crime",
+    "Rescue Team": "Rescue",
+    "Relief Team": "Relief",
+}
+
+
+class TreeCompareEngine:
+    """
+    Executes Pure Chronological Backtracking (BT) and Conflict-Directed Backjumping (CBJ)
+    on the exact same static variable ordering, recording every tree node and step transition
+    for interactive side-by-side search tree animation.
+    """
+
+    def __init__(self, max_nodes: int = 80):
+        self.max_nodes = max_nodes
+
+    @staticmethod
+    def build_demo_variables() -> List[Dict[str, Any]]:
+        """
+        Curated 6-variable Dhaka Emergency scenario interleaving Medical, Crime, Fire, Relief,
+        and Accident with a Panthapath roadblock bottleneck that triggers dramatic BT thrashing
+        vs. single-step CBJ backjumping.
+        """
+        return [
+            {
+                "var_id": "X1_INC-DEMO-01_Ambulance",
+                "short_id": "X1",
+                "area": "Dhanmondi",
+                "short_type": "Medical",
+                "var_label": "X1: Dhanmondi Medical",
+                "short_label": "X1 Medical",
+                "resource_type": "Ambulance",
+                "domain": ["DMCH_Amb_1", "Square_Amb_1"],
+            },
+            {
+                "var_id": "X2_INC-DEMO-02_Police",
+                "short_id": "X2",
+                "area": "Gulshan",
+                "short_type": "Crime",
+                "var_label": "X2: Gulshan Crime",
+                "short_label": "X2 Crime",
+                "resource_type": "Police Personnel",
+                "domain": ["DMP_Gulshan_Pol_1", "DMP_Banani_Pol_1"],
+            },
+            {
+                "var_id": "X3_INC-DEMO-03_Fire",
+                "short_id": "X3",
+                "area": "Mirpur",
+                "short_type": "Fire",
+                "var_label": "X3: Mirpur Fire",
+                "short_label": "X3 Fire",
+                "resource_type": "Fire Brigade",
+                "domain": ["Mirpur_Fire_1", "Tejgaon_Fire_1"],
+            },
+            {
+                "var_id": "X4_INC-DEMO-04_Relief",
+                "short_id": "X4",
+                "area": "Badda",
+                "short_type": "Relief",
+                "var_label": "X4: Badda Relief",
+                "short_label": "X4 Relief",
+                "resource_type": "Relief Team",
+                "domain": ["BDRCS_Rel_1", "CARITAS_Rel_1"],
+            },
+            {
+                "var_id": "X5_INC-DEMO-05_Ambulance",
+                "short_id": "X5",
+                "area": "Shahbagh",
+                "short_type": "Accident",
+                "var_label": "X5: Shahbagh Accident",
+                "short_label": "X5 Accident",
+                "resource_type": "Ambulance",
+                # Panthapath roadblock cuts off Square_Amb_1 for Shahbagh, leaving only DMCH_Amb_1
+                "domain": ["DMCH_Amb_1"],
+            },
+            {
+                "var_id": "X6_INC-DEMO-06_Ambulance",
+                "short_id": "X6",
+                "area": "Farmgate",
+                "short_type": "Trauma",
+                "var_label": "X6: Farmgate Trauma",
+                "short_label": "X6 Trauma",
+                "resource_type": "Ambulance",
+                "domain": ["BSMMU_Amb_1", "Kurmitola_Amb_1"],
+            },
+        ]
+
+    @staticmethod
+    def _short_unit_label(unit_id: str) -> str:
+        # Convert e.g. RC-TEJGAON-FS_FireBrigade_1 -> TEJGAON_Fire_1
+        s = unit_id.replace("RC-", "")
+        s = s.replace("_Ambulance_", "_Amb_")
+        s = s.replace("_FireBrigade_", "_Fire_")
+        s = s.replace("_PolicePersonnel_", "_Pol_")
+        s = s.replace("_RescueTeam_", "_Resc_")
+        s = s.replace("_ReliefTeam_", "_Rel_")
+        return s
+
+    @staticmethod
+    def build_current_small_variables(
+        incidents: List[EmergencyIncident],
+        centers: List[ResourceCenter],
+        max_vars: int = 12,
+    ) -> Tuple[List[Dict[str, Any]], str]:
+        """
+        Extracts a readable 12-variable static slice from the active Small Scale Dhaka map
+        incidents using real Dhaka road-network domains. Automatically focuses on a
+        conflict-bearing interleaved slice if one exists in the current scenario.
+        """
+        if not incidents:
+            return TreeCompareEngine.build_demo_variables(), "No active map incidents — fallback to Demo"
+
+        csp = DhakaEmergencyCSP(incidents, centers)
+        inc_lookup = {inc.id: inc for inc in incidents}
+
+        # Filter to variables that have at least 1 valid domain value
+        candidate_vars = [v for v in csp.variables if len(csp.initial_domains.get(v.var_id, [])) > 0]
+        if not candidate_vars:
+            return TreeCompareEngine.build_demo_variables(), "All units blocked on map — fallback to Demo"
+
+        # Check if the top priority slice already contains domain overlap/conflicts
+        def _has_overlap(vslice: List[CSPVariable], dom_cap: int = 2) -> bool:
+            seen_first: Dict[str, int] = {}
+            for idx, v in enumerate(vslice):
+                dom = csp.initial_domains.get(v.var_id, [])[:dom_cap]
+                for u in dom:
+                    if u in seen_first and idx - seen_first[u] >= 2:
+                        return True
+                    if u not in seen_first:
+                        seen_first[u] = idx
+            return False
+
+        # Build interleaved slice across incidents to expose cross-category backjumping
+        selected: List[CSPVariable] = []
+        top_slice = candidate_vars[:max_vars]
+        subtitle = f"First {len(top_slice)} priority-ordered decision slots from active Small Scale map"
+
+        if _has_overlap(top_slice, dom_cap=2):
+            selected = top_slice
+        else:
+            # Focus on tight-domain Fire/Ambulance bottlenecks interleaved with other categories
+            tight_vars = sorted(
+                candidate_vars,
+                key=lambda v: (len(csp.initial_domains.get(v.var_id, [])), -v.priority)
+            )
+            pool_a = tight_vars[:6]
+            pool_b = [v for v in candidate_vars if v not in pool_a][:max_vars]
+            # Place tight pair around diverse types so intermediate levels sit in between
+            interleaved: List[CSPVariable] = []
+            if pool_a:
+                interleaved.append(pool_a[0])
+            for v in pool_b[:4]:
+                if len(interleaved) < max_vars:
+                    interleaved.append(v)
+            for v in pool_a[1:]:
+                if len(interleaved) < max_vars:
+                    interleaved.append(v)
+            for v in pool_b[4:]:
+                if len(interleaved) < max_vars:
+                    interleaved.append(v)
+            selected = interleaved[:max_vars]
+            subtitle = f"Conflict-focused {len(selected)}-level subtree extracted from {len(incidents)} active map incidents"
+
+        vars_list: List[Dict[str, Any]] = []
+        for idx, v in enumerate(selected):
+            short_id = f"X{idx + 1}"
+            inc = inc_lookup.get(v.incident_id)
+            area_name = v.incident_id
+            if inc and " near " in inc.title:
+                area_name = inc.title.split(" near ")[1].split(" ")[0]
+            elif inc:
+                area_name = inc.category
+            short_type = _SHORT_RES_MAP.get(v.resource_type, v.resource_type.split()[0])
+            raw_dom = csp.initial_domains.get(v.var_id, [])[:2]
+            short_dom = [TreeCompareEngine._short_unit_label(u) for u in raw_dom]
+
+            vars_list.append({
+                "var_id": v.var_id,
+                "short_id": short_id,
+                "area": area_name,
+                "short_type": short_type,
+                "var_label": f"{short_id}: {area_name} ({v.incident_id})",
+                "short_label": f"{short_id} {short_type}",
+                "resource_type": v.resource_type,
+                "domain": short_dom,
+            })
+
+        return vars_list, subtitle
+
+    def _run_bt(self, vars_list: List[Dict[str, Any]]) -> TreeRunResult:
+        start_t = time.time()
+        tree_nodes: List[TreeNodeInfo] = [
+            TreeNodeInfo(
+                node_id="root",
+                parent_id=None,
+                depth=0,
+                var_id="ROOT",
+                var_label="Root",
+                resource_type="Start",
+                assigned_value="Init",
+                status="root",
+                created_at_step=0,
+            )
+        ]
+        node_map: Dict[str, TreeNodeInfo] = {"root": tree_nodes[0]}
+        trace_steps: List[TreeTraceStep] = []
+
+        node_seq = 0
+        step_seq = 0
+        dead_ends = 0
+        backtracks = 0
+        capped = False
+        assignments: Dict[int, str] = {}
+
+        def _bt(depth: int, parent_id: str) -> Tuple[bool, List[str], Optional[str], Set[int]]:
+            nonlocal node_seq, step_seq, dead_ends, backtracks, capped
+
+            if depth == len(vars_list):
+                return True, [], None, set()
+
+            if node_seq >= self.max_nodes:
+                capped = True
+                return False, [], parent_id, set()
+
+            var = vars_list[depth]
+            last_fail_node = parent_id
+            accum_conflicts: Set[int] = set()
+
+            for val in var["domain"]:
+                if node_seq >= self.max_nodes:
+                    capped = True
+                    break
+
+                node_seq += 1
+                nid = f"bt_{node_seq}"
+                step_seq += 1
+
+                node = TreeNodeInfo(
+                    node_id=nid,
+                    parent_id=parent_id,
+                    depth=depth + 1,
+                    var_id=var["short_id"],
+                    var_label=var["var_label"],
+                    resource_type=var["resource_type"],
+                    assigned_value=val,
+                    status="exploring",
+                    created_at_step=step_seq,
+                )
+                tree_nodes.append(node)
+                node_map[nid] = node
+
+                trace_steps.append(
+                    TreeTraceStep(
+                        step=step_seq,
+                        event_type="EXPLORE_NODE",
+                        node_id=nid,
+                        var_id=var["short_id"],
+                        assigned_value=val,
+                        message=f"Try {var['short_id']} ({var['area']} {var['short_type']}) = {val}",
+                    )
+                )
+
+                # Binary != consistency check
+                conflict_depth = None
+                for past_d in range(depth):
+                    if assignments.get(past_d) == val:
+                        conflict_depth = past_d
+                        break
+
+                if conflict_depth is not None:
+                    past_var = vars_list[conflict_depth]
+                    dead_ends += 1
+                    step_seq += 1
+                    cset_labels = [past_var["short_id"]]
+                    node.status = "dead_end"
+                    node.conflict_set = cset_labels
+
+                    trace_steps.append(
+                        TreeTraceStep(
+                            step=step_seq,
+                            event_type="DEAD_END",
+                            node_id=nid,
+                            var_id=var["short_id"],
+                            assigned_value=val,
+                            conflict_with_var=past_var["short_id"],
+                            conflict_set=cset_labels,
+                            message=f"Conflict at {var['short_id']} ({var['area']}): {val} already used by {past_var['short_id']} ({past_var['area']})",
+                        )
+                    )
+                    accum_conflicts.add(conflict_depth)
+                    last_fail_node = nid
+                    continue
+
+                # Valid assignment -> descend
+                node.status = "assigned"
+                assignments[depth] = val
+
+                solved, sol_path, child_fail_node, child_confs = _bt(depth + 1, nid)
+                if solved:
+                    return True, [nid] + sol_path, None, set()
+                if capped:
+                    return False, [], child_fail_node, child_confs
+
+                # Chronological Backtrack triggered back to nid
+                assignments.pop(depth, None)
+                node.status = "backtracked"
+                backtracks += 1
+                step_seq += 1
+
+                is_wasted = depth not in child_confs
+                culprit_types = {vars_list[d]["resource_type"] for d in child_confs}
+                culprit_desc = "/".join(sorted(culprit_types)) if culprit_types else "resource"
+
+                if is_wasted:
+                    msg = (
+                        f"BT steps back 1 level to {var['short_id']} ({var['area']} {var['short_type']}) "
+                        f"— unrelated to {culprit_desc} conflict!"
+                    )
+                else:
+                    msg = (
+                        f"BT returns to {var['short_id']} ({var['area']} {var['short_type']}) "
+                        f"to try next candidate unit"
+                    )
+
+                trace_steps.append(
+                    TreeTraceStep(
+                        step=step_seq,
+                        event_type="CHRONOLOGICAL_BACKTRACK",
+                        from_node_id=child_fail_node or nid,
+                        to_node_id=nid,
+                        var_id=var["short_id"],
+                        is_wasted=is_wasted,
+                        message=msg,
+                    )
+                )
+
+                accum_conflicts |= (child_confs - {depth})
+                last_fail_node = nid
+
+            return False, [], last_fail_node, accum_conflicts
+
+        solved, sol_path, last_node, _ = _bt(0, "root")
+        full_sol_path = (["root"] + sol_path) if solved else []
+
+        if solved:
+            step_seq += 1
+            for nid in full_sol_path:
+                if nid in node_map and nid != "root":
+                    node_map[nid].status = "solution"
+            trace_steps.append(
+                TreeTraceStep(
+                    step=step_seq,
+                    event_type="SOLVED",
+                    solution_path_node_ids=full_sol_path,
+                    message=f"BT Solved after exploring {node_seq} nodes, {dead_ends} dead-ends, and {backtracks} chronological backtracks.",
+                )
+            )
+        else:
+            step_seq += 1
+            msg = (
+                f"BT halted at {self.max_nodes}-node visualization cap ({dead_ends} dead-ends, {backtracks} backtracks)."
+                if capped
+                else f"BT exhausted search space after {node_seq} nodes ({dead_ends} dead-ends) — Unsolvable."
+            )
+            trace_steps.append(
+                TreeTraceStep(
+                    step=step_seq,
+                    event_type="UNSOLVABLE",
+                    node_id=last_node,
+                    message=msg,
+                )
+            )
+
+        elapsed_ms = round((time.time() - start_t) * 1000.0, 2)
+        return TreeRunResult(
+            algorithm="BT",
+            solved=solved,
+            capped=capped,
+            nodes_explored=node_seq,
+            dead_ends=dead_ends,
+            backtracks=backtracks,
+            backjumps=0,
+            levels_skipped=0,
+            time_ms=elapsed_ms,
+            tree_nodes=tree_nodes,
+            trace_steps=trace_steps,
+            solution_path_node_ids=full_sol_path,
+        )
+
+    def _run_cbj(self, vars_list: List[Dict[str, Any]]) -> TreeRunResult:
+        start_t = time.time()
+        tree_nodes: List[TreeNodeInfo] = [
+            TreeNodeInfo(
+                node_id="root",
+                parent_id=None,
+                depth=0,
+                var_id="ROOT",
+                var_label="Root",
+                resource_type="Start",
+                assigned_value="Init",
+                status="root",
+                created_at_step=0,
+            )
+        ]
+        node_map: Dict[str, TreeNodeInfo] = {"root": tree_nodes[0]}
+        trace_steps: List[TreeTraceStep] = []
+
+        node_seq = 0
+        step_seq = 0
+        dead_ends = 0
+        backjumps = 0
+        levels_skipped = 0
+        capped = False
+        assignments: Dict[int, str] = {}
+        node_stack: Dict[int, str] = {}
+
+        def _cbj(depth: int, parent_id: str) -> Tuple[bool, List[str], int, Set[int], Optional[str]]:
+            nonlocal node_seq, step_seq, dead_ends, backjumps, levels_skipped, capped
+
+            if depth == len(vars_list):
+                return True, [], -1, set(), None
+
+            if node_seq >= self.max_nodes:
+                capped = True
+                return False, [], -1, set(), parent_id
+
+            var = vars_list[depth]
+            local_cset: Set[int] = set()
+            last_node = parent_id
+
+            for val in var["domain"]:
+                if node_seq >= self.max_nodes:
+                    capped = True
+                    break
+
+                node_seq += 1
+                nid = f"cbj_{node_seq}"
+                last_node = nid
+                step_seq += 1
+
+                node = TreeNodeInfo(
+                    node_id=nid,
+                    parent_id=parent_id,
+                    depth=depth + 1,
+                    var_id=var["short_id"],
+                    var_label=var["var_label"],
+                    resource_type=var["resource_type"],
+                    assigned_value=val,
+                    status="exploring",
+                    created_at_step=step_seq,
+                )
+                tree_nodes.append(node)
+                node_map[nid] = node
+
+                trace_steps.append(
+                    TreeTraceStep(
+                        step=step_seq,
+                        event_type="EXPLORE_NODE",
+                        node_id=nid,
+                        var_id=var["short_id"],
+                        assigned_value=val,
+                        message=f"Try {var['short_id']} ({var['area']} {var['short_type']}) = {val}",
+                    )
+                )
+
+                # Binary != consistency check
+                conflict_depth = None
+                for past_d in range(depth):
+                    if assignments.get(past_d) == val:
+                        conflict_depth = past_d
+                        break
+
+                if conflict_depth is not None:
+                    past_var = vars_list[conflict_depth]
+                    local_cset.add(conflict_depth)
+                    cset_labels = [vars_list[d]["short_id"] for d in sorted(local_cset)]
+                    dead_ends += 1
+                    step_seq += 1
+
+                    node.status = "dead_end"
+                    node.conflict_set = cset_labels
+
+                    trace_steps.append(
+                        TreeTraceStep(
+                            step=step_seq,
+                            event_type="DEAD_END",
+                            node_id=nid,
+                            var_id=var["short_id"],
+                            assigned_value=val,
+                            conflict_with_var=past_var["short_id"],
+                            conflict_set=cset_labels,
+                            message=(
+                                f"Conflict at {var['short_id']} ({var['area']}): {val} already used by "
+                                f"{past_var['short_id']} | Conf({var['short_id']}) = {{{', '.join(cset_labels)}}}"
+                            ),
+                        )
+                    )
+                    continue
+
+                # Valid assignment -> descend
+                node.status = "assigned"
+                assignments[depth] = val
+                node_stack[depth] = nid
+
+                solved, sol_path, jump_target, prop_cset, fail_node = _cbj(depth + 1, nid)
+                assignments.pop(depth, None)
+
+                if solved:
+                    return True, [nid] + sol_path, -1, set(), None
+                if capped:
+                    return False, [], -1, set(), fail_node
+
+                node.status = "backtracked"
+
+                if jump_target < depth:
+                    # Skip remaining values at this level and unwind directly toward jump_target
+                    return False, [], jump_target, prop_cset, fail_node
+
+                # We are the backjump target (jump_target == depth)
+                local_cset |= (prop_cset - {depth})
+                last_node = nid
+
+            # All domain values for depth exhausted -> Jump straight to max(local_cset)
+            if local_cset:
+                target_depth = max(local_cset)
+                target_nid = node_stack.get(target_depth, "root")
+                target_var = vars_list[target_depth]
+                skipped = [vars_list[k]["short_id"] for k in range(depth - 1, target_depth, -1)]
+                cset_labels = [vars_list[d]["short_id"] for d in sorted(local_cset)]
+
+                backjumps += 1
+                levels_skipped += len(skipped)
+                step_seq += 1
+
+                if skipped:
+                    skipped_desc = ", ".join(
+                        f"{vars_list[k]['short_id']} ({vars_list[k]['short_type']})"
+                        for k in range(depth - 1, target_depth, -1)
+                    )
+                    msg = (
+                        f"CBJ jumps from {var['short_id']} directly to {target_var['short_id']} ({target_var['area']})! "
+                        f"Skipped {skipped_desc}"
+                    )
+                else:
+                    msg = (
+                        f"CBJ resolves conflict back at {target_var['short_id']} ({target_var['area']}) "
+                        f"with Conf = {{{', '.join(cset_labels)}}}"
+                    )
+
+                trace_steps.append(
+                    TreeTraceStep(
+                        step=step_seq,
+                        event_type="CONFLICT_BACKJUMP",
+                        from_node_id=last_node,
+                        to_node_id=target_nid,
+                        var_id=var["short_id"],
+                        conflict_set=cset_labels,
+                        skipped_vars=skipped,
+                        message=msg,
+                    )
+                )
+                return False, [], target_depth, local_cset - {target_depth}, last_node
+
+            return False, [], -1, set(), last_node
+
+        solved, sol_path, _, _, last_node = _cbj(0, "root")
+        full_sol_path = (["root"] + sol_path) if solved else []
+
+        if solved:
+            step_seq += 1
+            for nid in full_sol_path:
+                if nid in node_map and nid != "root":
+                    node_map[nid].status = "solution"
+            trace_steps.append(
+                TreeTraceStep(
+                    step=step_seq,
+                    event_type="SOLVED",
+                    solution_path_node_ids=full_sol_path,
+                    message=(
+                        f"CBJ Solved in just {node_seq} nodes, {dead_ends} dead-end(s), "
+                        f"{backjumps} backjump(s), skipping {levels_skipped} unrelated level(s)!"
+                    ),
+                )
+            )
+        else:
+            step_seq += 1
+            msg = (
+                f"CBJ halted at {self.max_nodes}-node visualization cap ({backjumps} backjumps, {levels_skipped} skipped)."
+                if capped
+                else f"CBJ proved UNSOLVABLE in {node_seq} nodes ({backjumps} backjumps, {levels_skipped} levels skipped)."
+            )
+            trace_steps.append(
+                TreeTraceStep(
+                    step=step_seq,
+                    event_type="UNSOLVABLE",
+                    node_id=last_node,
+                    message=msg,
+                )
+            )
+
+        elapsed_ms = round((time.time() - start_t) * 1000.0, 2)
+        return TreeRunResult(
+            algorithm="CBJ",
+            solved=solved,
+            capped=capped,
+            nodes_explored=node_seq,
+            dead_ends=dead_ends,
+            backtracks=0,
+            backjumps=backjumps,
+            levels_skipped=levels_skipped,
+            time_ms=elapsed_ms,
+            tree_nodes=tree_nodes,
+            trace_steps=trace_steps,
+            solution_path_node_ids=full_sol_path,
+        )
+
+    def compare(
+        self,
+        mode: str = "demo",
+        incidents: Optional[List[EmergencyIncident]] = None,
+        centers: Optional[List[ResourceCenter]] = None,
+    ) -> TreeCompareResponse:
+        if mode == "current_small":
+            vars_list, subtitle = self.build_current_small_variables(
+                incidents or [], centers or [], max_vars=12
+            )
+            title = "Current Small Scale Dhaka Map Incidents"
+        else:
+            vars_list = self.build_demo_variables()
+            title = "Classic Demo Scenario (6 Dhaka Incidents — Guaranteed Backjump)"
+            subtitle = "Panthapath roadblock forces Ambulance conflict at X5 (Shahbagh), demonstrating BT thrashing across Relief/Fire/Police vs. CBJ direct jump to X1"
+
+        levels = [
+            TreeLevelMeta(
+                depth=idx + 1,
+                var_id=v["short_id"],
+                var_label=v["var_label"],
+                short_label=v["short_label"],
+                resource_type=v["resource_type"],
+                area=v["area"],
+            )
+            for idx, v in enumerate(vars_list)
+        ]
+
+        bt_result = self._run_bt(vars_list)
+        cbj_result = self._run_cbj(vars_list)
+
+        return TreeCompareResponse(
+            mode=mode,
+            scenario_title=title,
+            scenario_subtitle=subtitle,
+            levels=levels,
+            bt_result=bt_result,
+            cbj_result=cbj_result,
         )

@@ -4,6 +4,7 @@ import { ControlPanel } from './components/ControlPanel';
 import { MapViewer } from './components/MapViewer';
 import { CSPInspector } from './components/CSPInspector';
 import { CSPFormulationModal } from './components/CSPFormulationModal';
+import { SearchTreeModal } from './components/SearchTreeModal';
 import {
   EmergencyIncident,
   ResourceCenter,
@@ -33,6 +34,7 @@ export const App: React.FC = () => {
   // Formal CSP Formulation Modal State
   const [formulation, setFormulation] = useState<FormulationSnapshot | null>(null);
   const [isFormulationModalOpen, setIsFormulationModalOpen] = useState<boolean>(false);
+  const [isTreeSimulatorOpen, setIsTreeSimulatorOpen] = useState<boolean>(false);
 
   // CSP Solver Configuration (3 Main Algorithms + Consistency + Heuristics)
   const [solveRequest, setSolveRequest] = useState<CSPSolveRequest>({
@@ -100,6 +102,9 @@ export const App: React.FC = () => {
   // Handle Scenario Scale Change (Preserves same 30 Centers, scales capacity)
   const handleScaleChange = async (newScale: string) => {
     setIsPlaying(false);
+    if (newScale !== 'Small') {
+      setIsTreeSimulatorOpen(false);
+    }
     if (timerRef.current) clearTimeout(timerRef.current);
     setSolution(null);
     setCurrentStep(0);
@@ -459,6 +464,9 @@ export const App: React.FC = () => {
         isPlaying={isPlaying}
         animationCompleted={animationCompleted}
         onOpenFormulation={() => setIsFormulationModalOpen(true)}
+        onOpenTreeSimulator={() => {
+          if (scale === 'Small') setIsTreeSimulatorOpen(true);
+        }}
         activeRoadblocksCount={roadblocks.length}
       />
 
@@ -475,6 +483,9 @@ export const App: React.FC = () => {
           onSolve={handleSolveCSP}
           onReset={handleResetScenario}
           onOpenFormulation={() => setIsFormulationModalOpen(true)}
+          onOpenTreeSimulator={() => {
+            if (scale === 'Small') setIsTreeSimulatorOpen(true);
+          }}
           onClearAllRoadblocks={handleClearAllRoadblocks}
           activeRoadblocksCount={roadblocks.length}
           isSolving={isSolving}
@@ -545,6 +556,14 @@ export const App: React.FC = () => {
         isOpen={isFormulationModalOpen}
         onClose={() => setIsFormulationModalOpen(false)}
         formulation={formulation}
+      />
+
+      {/* BT vs. CBJ Search Tree Simulator Modal (Small Scale Only) */}
+      <SearchTreeModal
+        isOpen={isTreeSimulatorOpen}
+        onClose={() => setIsTreeSimulatorOpen(false)}
+        incidents={incidents}
+        scale={scale}
       />
     </div>
   );

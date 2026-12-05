@@ -10,13 +10,14 @@ from backend.models import (
     EmergencyIncident, ResourceCenter, CSPSolveRequest,
     CSPSolution, BenchmarkMetric, BenchmarkResponse,
     EscalateRequest, ToggleCenterRequest, AddIncidentRequest,
-    RoadBlockConstraint, RoadConstraintRequest, CATEGORY_REQUIREMENTS, PRIORITY_MAX_TIMES
+    RoadBlockConstraint, RoadConstraintRequest, CATEGORY_REQUIREMENTS, PRIORITY_MAX_TIMES,
+    TreeCompareRequest, TreeCompareResponse
 )
 from backend.graph_loader import dhaka_network
 from backend.dhaka_landmarks import DHAKA_LANDMARKS, RAW_RESOURCE_CENTERS
 from backend.scale_generator import generate_scale_scenario
 from backend.csp_formulation import DhakaEmergencyCSP, export_formulation_snapshot
-from backend.csp_solver import CSPSolverEngine
+from backend.csp_solver import CSPSolverEngine, TreeCompareEngine
 
 logger = logging.getLogger("dhaka_control_center")
 logging.basicConfig(level=logging.INFO)
@@ -163,6 +164,32 @@ def solve_csp(req: CSPSolveRequest):
             inc.status = "UNASSIGNED"
 
     return solution
+
+@app.post("/api/solve-tree-compare", response_model=TreeCompareResponse)
+def solve_tree_compare(req: TreeCompareRequest):
+    """
+    Runs Pure Chronological Backtracking (BT) and Conflict-Directed Backjumping (CBJ)
+    side-by-side on the exact same static variable ordering for Search Tree Visualization.
+    Restricted strictly to Small Scale (or Demo Scenario).
+    """
+    if req.mode == "current_small" and state.scale != "Small":
+        raise HTTPException(
+            status_code=400,
+            detail="Search Tree Simulator is available in Small Scale only."
+        )
+
+    target_incidents = req.incidents if (req.incidents and len(req.incidents) > 0) else state.incidents
+    target_centers = copy.deepcopy(state.centers)
+    for c in target_centers:
+        for inv in c.inventory.values():
+            inv.available_units = inv.total_capacity
+
+    engine = TreeCompareEngine(max_nodes=80)
+    return engine.compare(
+        mode=req.mode,
+        incidents=target_incidents,
+        centers=target_centers
+    )
 
 @app.post("/api/escalate-incident")
 def escalate_incident(req: EscalateRequest):
